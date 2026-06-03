@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AetherLog | Distributed Windows Event Log Viewer</title>
+    <meta name="description" content="A premium web interface for viewing, filtering, and analyzing Windows Event Logs in real-time.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for gorgeous data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <div class="logo-icon-pulse">
+                        <i class="fa-solid fa-server"></i>
+                    </div>
+                    <span class="logo-text">Aether<span class="highlight">Log</span></span>
+                </div>
+            </div>
+
+            <nav class="sidebar-nav">
+                <ul>
+                    <li class="nav-item active" id="nav-dashboard" onclick="switchView('dashboard')">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span>Dashboard</span>
+                    </li>
+                    <li class="nav-item" id="nav-viewer" onclick="switchView('viewer')">
+                        <i class="fa-solid fa-list-check"></i>
+                        <span>Event Viewer</span>
+                    </li>
+                </ul>
+            </nav>
+
+            <div class="sidebar-divider"></div>
+
+            <div class="sidebar-section" style="flex: 0 0 auto; max-height: 200px; overflow-y: auto; margin-bottom: 10px;">
+                <div class="section-title">
+                    <span>MONITORED SERVERS</span>
+                    <i class="fa-solid fa-arrows-rotate" onclick="fetchServers()" style="cursor: pointer;" title="Refresh Server List"></i>
+                </div>
+                <ul class="monitored-logs-list" id="sidebar-servers-list">
+                    <li class="active" onclick="selectServer('Local Machine')">
+                        <span style="display: flex; align-items: center; gap: 8px;">
+                            <span class="status-indicator online" style="width: 6px; height: 6px; display: inline-block;"></span>
+                            Local Machine
+                        </span>
+                        <span class="log-badge">127.0.0.1</span>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="sidebar-divider"></div>
+
+            <div class="sidebar-section">
+                <div class="section-title">
+                    <span>MONITORED LOGS</span>
+                    <i class="fa-solid fa-magnifying-glass search-logs-toggle" onclick="toggleLogSearch()"></i>
+                </div>
+                <div class="log-search-container" id="log-search-container">
+                    <input type="text" id="log-search-input" placeholder="Filter logs..." onkeyup="filterLogsList()">
+                </div>
+                <ul class="monitored-logs-list" id="sidebar-logs-list">
+                    <!-- Logs dynamically populated -->
+                    <div class="sidebar-loader">
+                        <div class="spinner"></div>
+                        <span>Loading logs...</span>
+                    </div>
+                </ul>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="system-status">
+                    <div class="status-indicator online"></div>
+                    <div class="status-info">
+                        <span class="status-title">System Status</span>
+                        <span class="status-desc" id="connection-status">Connecting to Host...</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <main class="main-content">
+            <!-- Header Bar -->
+            <header class="header">
+                <div class="header-left">
+                    <h1 class="page-title" id="page-title">System Dashboard</h1>
+                    <p class="page-subtitle" id="page-subtitle">Overview of system health and active event logs</p>
+                </div>
+                <div class="header-right">
+                    <div class="time-widget">
+                        <i class="fa-regular fa-clock"></i>
+                        <span id="current-time">--:--:--</span>
+                    </div>
+                    <div class="theme-toggle-btn" onclick="toggleTheme()" title="Toggle Light/Dark Mode">
+                        <i class="fa-solid fa-sun" id="theme-icon"></i>
+                    </div>
+                    <div class="user-badge">
+                        <i class="fa-solid fa-user-shield"></i>
+                        <span id="admin-badge">Admin Access</span>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard View -->
+            <section class="content-view active" id="view-dashboard">
+                <!-- Metrics Grid -->
+                <div class="metrics-grid">
+                    <div class="metric-card critical">
+                        <div class="metric-icon">
+                            <i class="fa-solid fa-circle-xmark"></i>
+                        </div>
+                        <div class="metric-data">
+                            <span class="metric-label">CRITICAL (24h)</span>
+                            <span class="metric-value" id="stat-critical">-</span>
+                        </div>
+                        <div class="metric-glow"></div>
+                    </div>
+                    <div class="metric-card error">
+                        <div class="metric-icon">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                        <div class="metric-data">
+                            <span class="metric-label">ERRORS (24h)</span>
+                            <span class="metric-value" id="stat-error">-</span>
+                        </div>
+                        <div class="metric-glow"></div>
+                    </div>
+                    <div class="metric-card warning">
+                        <div class="metric-icon">
+                            <i class="fa-solid fa-circle-exclamation"></i>
+                        </div>
+                        <div class="metric-data">
+                            <span class="metric-label">WARNINGS (24h)</span>
+                            <span class="metric-value" id="stat-warning">-</span>
+                        </div>
+                        <div class="metric-glow"></div>
+                    </div>
+                    <div class="metric-card info">
+                        <div class="metric-icon">
+                            <i class="fa-solid fa-circle-info"></i>
+                        </div>
+                        <div class="metric-data">
+                            <span class="metric-label">INFO (24h)</span>
+                            <span class="metric-value" id="stat-info">-</span>
+                        </div>
+                        <div class="metric-glow"></div>
+                    </div>
+                </div>
+
+                <!-- Charts Section -->
+                <div class="dashboard-row">
+                    <div class="chart-container-card">
+                        <div class="card-header">
+                            <h3 class="card-title">Events Distribution (Last 24 Hours)</h3>
+                            <span class="card-subtitle">Comparison between primary system logs</span>
+                        </div>
+                        <div class="card-body chart-body">
+                            <canvas id="distributionChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="chart-container-card">
+                        <div class="card-header">
+                            <h3 class="card-title">Log Files Overview</h3>
+                            <span class="card-subtitle">Active events stored per log</span>
+                        </div>
+                        <div class="card-body chart-body">
+                            <canvas id="filesOverviewChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Important Events Feed -->
+                <div class="recent-events-card">
+                    <div class="card-header flex-header">
+                        <div>
+                            <h3 class="card-title">Recent System Issues</h3>
+                            <span class="card-subtitle">Latest critical and error events from Application and System logs</span>
+                        </div>
+                        <button class="btn btn-primary btn-sm" onclick="switchView('viewer'); selectLog('System')">
+                            <i class="fa-solid fa-arrow-right"></i> View Full System Log
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="recent-events-list" id="recent-issues-list">
+                            <div class="recent-event-loader">
+                                <div class="spinner"></div>
+                                <span>Scanning event log...</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Event Viewer Page -->
+            <section class="content-view" id="view-viewer">
+                <!-- Log Metrics Bar -->
+                <div class="log-info-bar">
+                    <div class="info-item">
+                        <span class="info-label">Active Log</span>
+                        <span class="info-value highlight" id="active-log-name">Application</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Total Record Count</span>
+                        <span class="info-value" id="active-log-count">-</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">File Size</span>
+                        <span class="info-value" id="active-log-size">-</span>
+                    </div>
+                    <div class="info-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="exportData('json')">
+                            <i class="fa-solid fa-file-code"></i> Export JSON
+                        </button>
+                        <button class="btn btn-primary btn-sm" onclick="exportData('csv')">
+                            <i class="fa-solid fa-file-csv"></i> Export CSV
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Advanced Filtering Drawer / Section -->
+                <div class="filter-panel">
+                    <div class="filter-row">
+                        <!-- Search Bar -->
+                        <div class="filter-group flex-2">
+                            <label for="event-search-input" class="filter-label">Search Message / Source</label>
+                            <div class="search-input-wrapper">
+                                <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                                <input type="text" id="event-search-input" placeholder="Type text to search..." onkeydown="handleSearchKey(event)">
+                                <button class="btn-clear-search" id="clear-search-btn" onclick="clearSearch()"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                        
+                        <!-- Event ID -->
+                        <div class="filter-group flex-1">
+                            <label for="event-id-input" class="filter-label">Event ID</label>
+                            <input type="number" id="event-id-input" placeholder="Filter ID..." min="1">
+                        </div>
+
+                        <!-- Source/Provider -->
+                        <div class="filter-group flex-1.5">
+                            <label for="event-source-input" class="filter-label">Source (Provider)</label>
+                            <input type="text" id="event-source-input" placeholder="e.g., SecurityCenter">
+                        </div>
+
+                        <!-- Timeframe -->
+                        <div class="filter-group flex-1">
+                            <label for="event-timeframe-select" class="filter-label">Timeframe</label>
+                            <select id="event-timeframe-select">
+                                <option value="">All Time</option>
+                                <option value="1h">Last 1 Hour</option>
+                                <option value="24h">Last 24 Hours</option>
+                                <option value="7d">Last 7 Days</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="filter-row flex-between align-center mt-3">
+                        <!-- Levels Filter -->
+                        <div class="level-selectors">
+                            <span class="filter-label mr-2">Severity Levels:</span>
+                            <div class="level-btns">
+                                <button class="lvl-btn lvl-critical" data-level="1" onclick="toggleLevelFilter(this)">
+                                    <i class="fa-solid fa-circle-xmark"></i> Critical
+                                </button>
+                                <button class="lvl-btn lvl-error active" data-level="2" onclick="toggleLevelFilter(this)">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> Error
+                                </button>
+                                <button class="lvl-btn lvl-warning active" data-level="3" onclick="toggleLevelFilter(this)">
+                                    <i class="fa-solid fa-circle-exclamation"></i> Warning
+                                </button>
+                                <button class="lvl-btn lvl-info" data-level="4,0" onclick="toggleLevelFilter(this)">
+                                    <i class="fa-solid fa-circle-info"></i> Information
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Action buttons -->
+                        <div class="filter-actions">
+                            <button class="btn btn-secondary" onclick="resetFilters()">Reset Filters</button>
+                            <button class="btn btn-primary" onclick="applyFilters()">
+                                <i class="fa-solid fa-filter"></i> Apply Filters
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Event Table Container -->
+                <div class="table-card">
+                    <div class="table-wrapper">
+                        <table class="event-table" id="event-table-el">
+                            <thead>
+                                <tr>
+                                    <th style="width: 80px;">Record ID</th>
+                                    <th style="width: 80px;">Event ID</th>
+                                    <th style="width: 100px;">Level</th>
+                                    <th style="width: 180px;">Source</th>
+                                    <th style="width: 200px;">Date & Time</th>
+                                    <th>Summary Description</th>
+                                </tr>
+                            </thead>
+                            <tbody id="event-table-body">
+                                <!-- Events populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Table Loader / Empty State -->
+                    <div class="table-state-overlay" id="table-state-el" style="display: none;">
+                        <div class="spinner"></div>
+                        <span id="table-state-msg">Loading events from system...</span>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div class="pagination-footer">
+                        <span class="pagination-info" id="pagination-info-text">Showing 0 events</span>
+                        <button class="btn btn-secondary btn-sm" id="load-more-btn" onclick="loadMoreEvents()" style="display: none;">
+                            <i class="fa-solid fa-angles-down"></i> Load More Events
+                        </button>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Slide-out Detail Drawer (Inspect Event) -->
+    <div class="detail-drawer" id="event-detail-drawer">
+        <div class="drawer-header">
+            <div class="drawer-header-left">
+                <span class="drawer-badge" id="detail-badge">ERROR</span>
+                <h2 class="drawer-title">Event Detail</h2>
+                <span class="drawer-subtitle" id="detail-subtitle">Record ID: --</span>
+            </div>
+            <button class="btn-close-drawer" onclick="closeDetailDrawer()">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="drawer-tabs">
+            <button class="drawer-tab active" data-tab="general" onclick="switchDrawerTab('general')">General</button>
+            <button class="drawer-tab" data-tab="xml" onclick="switchDrawerTab('xml')">Details (XML)</button>
+        </div>
+
+        <div class="drawer-content">
+            <!-- General Tab -->
+            <div class="tab-pane active" id="pane-general">
+                <div class="general-properties">
+                    <div class="prop-grid">
+                        <div class="prop-item">
+                            <span class="prop-name">Event ID</span>
+                            <span class="prop-val" id="prop-event-id">-</span>
+                        </div>
+                        <div class="prop-item">
+                            <span class="prop-name">Source</span>
+                            <span class="prop-val" id="prop-source">-</span>
+                        </div>
+                        <div class="prop-item">
+                            <span class="prop-name">Log Name</span>
+                            <span class="prop-val" id="prop-log-name">-</span>
+                        </div>
+                        <div class="prop-item">
+                            <span class="prop-name">Level</span>
+                            <span class="prop-val" id="prop-level">-</span>
+                        </div>
+                        <div class="prop-item">
+                            <span class="prop-name">Date Created</span>
+                            <span class="prop-val" id="prop-date">-</span>
+                        </div>
+                        <div class="prop-item">
+                            <span class="prop-name">Computer</span>
+                            <span class="prop-val" id="prop-computer">-</span>
+                        </div>
+                    </div>
+
+                    <div class="prop-desc-box">
+                        <h4 class="desc-box-title">Description</h4>
+                        <div class="desc-box-content" id="prop-message">
+                            <!-- Message text -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- XML Tab -->
+            <div class="tab-pane" id="pane-xml">
+                <div class="xml-view-container">
+                    <div class="xml-actions">
+                        <button class="btn btn-secondary btn-sm" onclick="copyXmlToClipboard()">
+                            <i class="fa-solid fa-copy"></i> Copy XML
+                        </button>
+                    </div>
+                    <pre class="xml-display" id="detail-xml-code">Loading XML structure...</pre>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Drawer Overlay -->
+    <div class="drawer-overlay" id="drawer-overlay-el" onclick="closeDetailDrawer()"></div>
+
+    <!-- Script -->
+    <script src="app.js"></script>
+</body>
+</html>
